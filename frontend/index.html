@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Patient Cost Estimator — Financial Clearance</title>
+<style>
+  :root { --bg:#0e1726; --card:#16233a; --line:#28374f; --text:#e7edf5; --muted:#93a4bd;
+          --accent:#4cc4c9; --accent2:#6aa6ff; --ok:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:19px; }
+  .sub { color:var(--muted); font-size:13px; }
+  main { max-width:1120px; margin:0 auto; padding:22px; display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+  .card h2 { margin:0 0 4px; font-size:15px; }
+  .card p.hint { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  input, select { width:100%; padding:9px 11px; background:#0b1220; border:1px solid var(--line);
+                  border-radius:8px; color:var(--text); font-size:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > div { flex:1; min-width:180px; }
+  button { padding:9px 15px; background:var(--accent); color:#04191a; border:0; border-radius:8px;
+           font-weight:650; font-size:14px; cursor:pointer; white-space:nowrap; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button.mini { padding:5px 10px; font-size:12px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
+  .stat { background:#0b1220; border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .stat .n { font-size:24px; font-weight:700; }
+  .stat .l { color:var(--muted); font-size:12px; margin-top:2px; }
+  .stat.ok .n { color:var(--ok); } .stat.warn .n { color:var(--warn); } .stat.bad .n { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:10px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .money { font-variant-numeric:tabular-nums; font-weight:650; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-weight:700; font-size:12px; }
+  .cleared { background:rgba(52,211,153,.15); color:var(--ok); }
+  .high_cost { background:rgba(251,191,36,.15); color:var(--warn); }
+  .needs_action { background:rgba(248,113,113,.15); color:var(--bad); }
+  .scheduled, .estimated { background:rgba(147,164,189,.15); color:var(--muted); }
+  .pill { display:inline-block; padding:1px 7px; border-radius:6px; font-size:11px; background:#0b1220; border:1px solid var(--line); color:var(--muted); margin:1px 3px 1px 0; }
+  .out { margin-top:12px; font-family:ui-monospace,monospace; font-size:12.5px; white-space:pre-wrap;
+         background:#0b1220; border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .inactive { color:var(--bad); font-weight:600; }
+  .active { color:var(--ok); }
+  .note { font-size:12px; color:var(--muted); border-left:2px solid var(--accent2); padding-left:10px; margin-top:10px; }
+  .scroll { overflow-x:auto; }
+  a { color:var(--accent2); }
+</style>
+</head>
+<body>
+<header>
+  <div style="font-size:22px">🩺</div>
+  <div>
+    <h1>Patient Cost Estimator &amp; Financial Clearance</h1>
+    <div class="sub">Estimate patient responsibility before the visit, then work the exception queue to zero — on Xano.</div>
+  </div>
+</header>
+
+<main>
+  <!-- Connect -->
+  <div class="card">
+    <h2>1 · Connect</h2>
+    <p class="hint">Paste your Patient Cost Estimator <strong>API group base URL</strong> from Xano (looks like
+      <code>https://YOUR-INSTANCE.n7d.xano.io/api:xxxxxxxx</code>). It is saved in this browser.</p>
+    <div class="row">
+      <div style="flex:3">
+        <label>API base URL</label>
+        <input id="base" placeholder="https://YOUR-INSTANCE.n7d.xano.io/api:xxxxxxxx" />
+      </div>
+      <div style="flex:0 0 auto">
+        <button onclick="seed()">Seed demo data</button>
+      </div>
+      <div style="flex:0 0 auto">
+        <button class="ghost" onclick="reset_()">Reset</button>
+      </div>
+    </div>
+    <div class="out" id="connOut" style="display:none"></div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div><h2>2 · Financial-clearance dashboard</h2>
+        <p class="hint" style="margin:0">Run the cost engine across every scheduled visit, then work the queue.</p></div>
+      <div class="actions" style="margin:0">
+        <button onclick="estimateAll()">Run estimates</button>
+        <button class="ghost" onclick="refresh()">Refresh</button>
+      </div>
+    </div>
+    <div class="stats" id="stats" style="margin-top:14px"></div>
+    <div class="scroll" style="margin-top:16px">
+      <table id="queue">
+        <thead><tr>
+          <th>Patient</th><th>Coverage</th><th>Service</th><th>Allowed</th>
+          <th>Patient owes</th><th>Breakdown</th><th>Clearance</th><th>Actions</th>
+        </tr></thead>
+        <tbody><tr><td colspan="8" class="hint">Connect &amp; seed, then <em>Run estimates</em>.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Integrations -->
+  <div class="card">
+    <h2>3 · Integrations</h2>
+    <div class="row" style="margin-bottom:6px">
+      <div style="flex:2">
+        <label>Validate a provider NPI (free CMS NPPES — works out of the box)</label>
+        <input id="npi" placeholder="e.g. 1245319599" value="1245319599" />
+      </div>
+      <div style="flex:0 0 auto"><button onclick="validateNpi()">Validate NPI</button></div>
+    </div>
+    <div class="out" id="npiOut" style="display:none"></div>
+    <div class="note">
+      <strong>Live insurance eligibility (Stedi 270/271)</strong> refreshes a patient's coverage + accumulators via the
+      <code>/sync/eligibility</code> endpoint. It requires <code>STEDI_API_KEY</code> (and the provider-identity env vars)
+      set on your Xano workspace. Until then the dashboard runs on the seeded coverage snapshot. Once configured, use the
+      <em>Sync</em> button on any queue row.
+    </div>
+  </div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const base = () => $('base').value.replace(/\/+$/, '');
+  const money = (n) => '$' + Number(n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // Restore saved base URL.
+  $('base').value = localStorage.getItem('pce_base') || '';
+  $('base').addEventListener('change', () => localStorage.setItem('pce_base', base()));
+
+  async function api(path, method = 'GET', body) {
+    if (!base()) { throw new Error('Set your API base URL first.'); }
+    const res = await fetch(base() + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    let data; try { data = JSON.parse(text); } catch { data = text; }
+    if (!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status) + ' — ' + text.slice(0, 200));
+    return data;
+  }
+  function show(el, obj, ok = true) {
+    el.style.display = 'block';
+    el.style.borderColor = ok ? '' : 'var(--bad)';
+    el.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+  }
+
+  async function seed() {
+    try { const r = await api('/seed', 'POST'); show($('connOut'),
+      `Seeded: ${r.plans} plans · ${r.patients} patients · ${r.fee_schedule} fee-schedule codes · ${r.appointments} appointments.`);
+      await refresh();
+    } catch (e) { show($('connOut'), e.message, false); }
+  }
+  async function reset_() {
+    try { const r = await api('/reset', 'POST'); show($('connOut'), `Reset. ${r.appointments} appointments back to scheduled.`); await refresh(); }
+    catch (e) { show($('connOut'), e.message, false); }
+  }
+  async function estimateAll() {
+    try { const r = await api('/estimate/all', 'POST'); show($('connOut'), `Estimated ${r.estimated} appointments.`); await refresh(); }
+    catch (e) { show($('connOut'), e.message, false); }
+  }
+
+  async function refresh() {
+    try {
+      const [sum, queue] = await Promise.all([api('/summary'), api('/queue')]);
+      renderStats(sum);
+      renderQueue(queue);
+    } catch (e) { show($('connOut'), e.message, false); }
+  }
+
+  function renderStats(s) {
+    const cells = [
+      ['', s.appointments, 'Appointments'],
+      ['ok', s.cleared, 'Cleared'],
+      ['warn', s.high_cost, 'High cost'],
+      ['bad', s.needs_action, 'Needs action'],
+      ['', money(s.total_patient_responsibility), 'Est. patient owes'],
+      ['', money(s.total_payer_responsibility), 'Est. payer covers'],
+    ];
+    $('stats').innerHTML = cells.map(([c, n, l]) => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  }
+
+  function renderQueue(rows) {
+    const tb = $('queue').querySelector('tbody');
+    if (!rows || !rows.length) { tb.innerHTML = '<tr><td colspan="8" class="hint">No appointments. Seed the demo data.</td></tr>'; return; }
+    tb.innerHTML = rows.map(r => {
+      const e = r.estimate;
+      const cov = r.coverage_active
+        ? `<span class="active">Active</span>`
+        : `<span class="inactive">Inactive</span>`;
+      const flags = e && e.flags && e.flags.length
+        ? e.flags.map(f => `<span class="pill">${f.replace(/_/g, ' ')}</span>`).join('')
+        : '<span class="hint">—</span>';
+      const clr = e
+        ? `<span class="badge ${e.clearance_status}">${e.clearance_status.replace(/_/g, ' ')}</span>`
+        : `<span class="badge scheduled">not estimated</span>`;
+      const owes = e ? money(e.patient_responsibility) : '—';
+      const breakdown = e
+        ? [e.copay_applied ? `copay ${money(e.copay_applied)}` : '',
+           e.deductible_applied ? `ded ${money(e.deductible_applied)}` : '',
+           e.coinsurance_applied ? `coins ${money(e.coinsurance_applied)}` : '']
+          .filter(Boolean).join(' · ') || '<span class="hint">—</span>'
+        : '<span class="hint">—</span>';
+      return `<tr>
+        <td><strong>${r.patient_name}</strong><div class="hint">${r.member_id}</div></td>
+        <td>${cov}<div class="hint">${r.payer_name} · ${r.plan_name}</div></td>
+        <td>${r.cpt_code}<div class="hint">${r.service_date} · ${r.place_of_service}</div></td>
+        <td class="money">${e ? money(e.allowed_amount) : '—'}</td>
+        <td class="money">${owes}</td>
+        <td>${breakdown}<div style="margin-top:3px">${flags}</div></td>
+        <td>${clr}<div class="hint">${r.status.replace(/_/g, ' ')}</div></td>
+        <td><div class="actions">
+          <button class="mini" onclick="estimateOne(${r.appointment_id})">Estimate</button>
+          <button class="mini ghost" onclick="resolve(${r.appointment_id})">Clear</button>
+          <button class="mini ghost" onclick="sync(${r.patient_id})">Sync</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function estimateOne(id) {
+    try { await api('/estimate', 'POST', { appointment_id: id }); await refresh(); }
+    catch (e) { show($('connOut'), e.message, false); }
+  }
+  async function resolve(id) {
+    try { await api('/clearance/resolve', 'POST', { appointment_id: id, status: 'cleared' }); await refresh(); }
+    catch (e) { show($('connOut'), e.message, false); }
+  }
+  async function sync(patientId) {
+    try {
+      const r = await api('/sync/eligibility', 'POST', { patient_id: patientId });
+      show($('connOut'), 'Eligibility synced: ' + JSON.stringify(r.coverage));
+      await refresh();
+    } catch (e) {
+      show($('connOut'), 'Eligibility sync needs STEDI_API_KEY on your workspace.\n' + e.message, false);
+    }
+  }
+  async function validateNpi() {
+    try { const r = await api('/provider/validate', 'POST', { npi: $('npi').value.trim() }); show($('npiOut'), r, r.valid); }
+    catch (e) { show($('npiOut'), e.message, false); }
+  }
+</script>
+</body>
+</html>
