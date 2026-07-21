@@ -81,14 +81,6 @@ Inactive coverage → the patient is quoted the full allowed amount (self-pay) a
 
 > **Estimates are estimates.** Output is based on the benefit information on hand and is not a guarantee of coverage or of the final billed amount.
 
-## Repo layout
-
-```
-backend/      XanoScript export (tables, functions, API group, workflow tests)
-frontend/     Single-file HTML financial-clearance dashboard
-multidoc/     One-file bundle of the backend for quick reading
-```
-
 ## Data model
 
 - `pce_plan` — payer + benefit design (deductible, OOP max, coinsurance, copays)
